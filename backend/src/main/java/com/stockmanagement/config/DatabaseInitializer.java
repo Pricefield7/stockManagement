@@ -1,4 +1,3 @@
-
 package com.stockmanagement.config;
 
 import org.springframework.context.ApplicationContextInitializer;
@@ -7,60 +6,87 @@ import org.springframework.core.env.Environment;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.Statement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class DatabaseInitializer
         implements ApplicationContextInitializer<ConfigurableApplicationContext> {
 
+    private static final Logger LOGGER =
+            Logger.getLogger(DatabaseInitializer.class.getName());
+
     @Override
     public void initialize(ConfigurableApplicationContext context) {
-        System.out.println("DatabaseInitializer is running!");
-
         Environment environment = context.getEnvironment();
 
-        String username = environment.getProperty("spring.datasource.username");
-        String password = environment.getProperty("spring.datasource.password");
-        String databaseName = environment.getProperty("app.database.name");
+        if (!environment.getProperty(
+                "app.database.initialize", Boolean.class, true)) {
+            LOGGER.info("Automatic database initialization is disabled.");
+            return;
+        }
+
+        String username = environment.getRequiredProperty("spring.datasource.username");
+        String password = environment.getRequiredProperty("spring.datasource.password");
+        String databaseName = environment.getRequiredProperty("app.database.name");
         String host = environment.getProperty("app.database.host", "localhost");
         String port = environment.getProperty("app.database.port", "5432");
 
-        System.out.println("Database: " + databaseName);
-        System.out.println("Host: " + host);
-        System.out.println("Port: " + port);
-        System.out.println("Username: " + username);
+        validateDatabaseName(databaseName);
 
-        String url = "jdbc:postgresql://" + host + ":" + port + "/postgres";
-
-        String sql = "CREATE DATABASE \"" + databaseName + "\"";
+        String postgresUrl = "jdbc:postgresql://" + host + ":" + port + "/postgres";
 
         try (Connection connection =
-                     DriverManager.getConnection(url, username, password);
-             Statement statement = connection.createStatement()) {
+                     DriverManager.getConnection(postgresUrl, username, password)) {
 
-            boolean exists = false;
+            if (databaseExists(connection, databaseName)) {
+                LOGGER.info(() -> "Database already exists: " + databaseName);
+                return;
+            }
 
-            try (ResultSet result = connection.getMetaData().getCatalogs()) {
+            String sql = "CREATE DATABASE \"" + databaseName + "\"";
 
-                while (result.next()) {
-                    if (databaseName.equals(result.getString(1))) {
-                        exists = true;
-                        break;
-                    }
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate(sql);
+                LOGGER.info(() -> "Created database: " + databaseName);
+            } catch (SQLException exception) {
+                // Another application instance may have created it after our check.
+                if ("42P04".equals(exception.getSQLState())) {
+                    LOGGER.info(() -> "Database was created by another instance: "
+                            + databaseName);
+                    return;
+                }
+                throw exception;
+            }
+        } catch (SQLException exception) {
+            LOGGER.log(Level.SEVERE,
+                    "Could not initialize PostgreSQL database '" + databaseName + "'. "
+                            + "Check the PostgreSQL service, credentials, and CREATEDB permission.",
+                    exception);
+            throw new IllegalStateException(
+                    "Could not initialize PostgreSQL database.", exception);
+        }
+    }
+
+    private boolean databaseExists(Connection connection, String databaseName)
+            throws SQLException {
+        try (ResultSet catalogs = connection.getMetaData().getCatalogs()) {
+            while (catalogs.next()) {
+                if (databaseName.equals(catalogs.getString(1))) {
+                    return true;
                 }
             }
+        }
+        return false;
+    }
 
-            if (!exists) {
-                statement.executeUpdate(sql);
-                System.out.println("Database created: " + databaseName);
-            } else {
-                System.out.println("Database already exists: " + databaseName);
-            }
-
-        } catch (Exception exception) {
-            throw new IllegalStateException(
-                    "Could not initialize PostgreSQL database.", exception
-            );
+    private void validateDatabaseName(String databaseName) {
+        if (!databaseName.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+            throw new IllegalArgumentException(
+                    "Database name must contain only letters, numbers, and underscores, "
+                            + "and must not start with a number.");
         }
     }
 }
