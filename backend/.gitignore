@@ -1,5 +1,5 @@
-# Local environment files and secrets
-.env
+# Environment configuration is tracked for local setup.
+# Replace DB_PASSWORD locally; never commit real credentials.
 .env.*
 !.env.example
 
