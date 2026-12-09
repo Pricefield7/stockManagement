@@ -2,10 +2,9 @@ package com.stockmanagement.service;
 
 import com.stockmanagement.entity.Vendor;
 import com.stockmanagement.repository.VendorRepository;
+import org.springframework.stereotype.Service;
 
 import java.util.List;
-
-import org.springframework.stereotype.Service;
 
 @Service
 public class VendorService {
@@ -17,7 +16,7 @@ public class VendorService {
     }
 
     public Vendor saveVendor(Vendor vendor) {
-       return vendorRepository.save(vendor);
+        return vendorRepository.save(vendor);
     }
 
     public List<Vendor> getAllVendors() {
@@ -29,8 +28,11 @@ public class VendorService {
     }
 
     public Vendor updateVendor(Long id, Vendor updatedVendor) {
-
         Vendor existingVendor = getVendorById(id);
+
+        if (existingVendor == null) {
+            return null;
+        }
 
         existingVendor.setName(updatedVendor.getName());
         existingVendor.setPhone(updatedVendor.getPhone());
@@ -43,7 +45,12 @@ public class VendorService {
         return vendorRepository.save(existingVendor);
     }
 
-    public void deleteVendor(Long id) {
+    public boolean deleteVendor(Long id) {
+        if (!vendorRepository.existsById(id)) {
+            return false;
+        }
+
         vendorRepository.deleteById(id);
+        return true;
     }
 }
