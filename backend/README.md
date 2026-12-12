@@ -49,7 +49,7 @@ src/main/resources/db/migration/
 
 Do not edit a migration that has already been applied to a database. Add a new versioned migration instead.
 
-Hibernate validates the schema rather than creating or modifying tables automatically.
+Hibernate validates the schema rather than creating or modifying tables automatically. Before applying the vendor GST uniqueness migration to an existing populated database, resolve any non-empty GST numbers that duplicate after trimming and ignoring case. Flyway will stop the migration if such duplicates exist; it will not alter or delete vendor records.
 
 ## Vendor API
 
