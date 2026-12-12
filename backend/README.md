@@ -22,7 +22,7 @@ Optional first-clerk bootstrap variables:
 - `CLERK_INITIAL_USERNAME`
 - `CLERK_INITIAL_PASSWORD` (at least 12 characters)
 
-When all three are set and that username does not already exist, the application creates the first active clerk with a BCrypt password hash. The bootstrap does not overwrite existing clerk accounts. Do not use the example values as real credentials.
+When all three are set and that username does not already exist, the application creates the first active clerk with a BCrypt password hash. The bootstrap does not overwrite existing clerk accounts. To provision another clerk without an admin panel, set a new username/name/password in the local environment and restart once; the runner creates that account only if the username is new. To disable or re-enable an account, update its `active` column through an authorized PostgreSQL session. For example: `UPDATE clerks SET active = FALSE WHERE username = 'clerk1';`. Do not use the example values as real credentials.
 
 `DB_INITIALIZE=true` creates the database automatically. The configured PostgreSQL user must be able to connect to the `postgres` maintenance database and have `CREATEDB`; set it to `false` if the database is provisioned separately.
 
