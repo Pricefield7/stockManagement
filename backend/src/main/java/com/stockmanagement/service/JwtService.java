@@ -9,15 +9,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Service
 public class JwtService {
     private static final long EXPIRY_SECONDS = 8 * 60 * 60;
     private static final String HEADER = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9";
-    private static final Pattern SUBJECT = Pattern.compile("\\\"sub\\\":\\\"([a-z0-9._-]{3,50})\\\"");
-    private static final Pattern EXPIRY = Pattern.compile("\\\"exp\\\":([0-9]+)");
     private final byte[] secret;
 
     public JwtService(@Value("${app.jwt.secret}") String secret) {
@@ -33,8 +29,10 @@ public class JwtService {
         }
         try {
             long now = Instant.now().getEpochSecond();
-            String claims = String.format("{\\\"sub\\\":\\\"%s\\\",\\\"iat\\\":%d,\\\"exp\\\":%d}",
-                    username, now, now + EXPIRY_SECONDS);
+            String quote = String.valueOf((char) 34);
+            String claims = "{" + quote + "sub" + quote + ":" + quote + username + quote
+                    + "," + quote + "iat" + quote + ":" + now
+                    + "," + quote + "exp" + quote + ":" + (now + EXPIRY_SECONDS) + "}";
             String payload = Base64.getUrlEncoder().withoutPadding()
                     .encodeToString(claims.getBytes(StandardCharsets.UTF_8));
             String unsigned = HEADER + "." + payload;
@@ -51,12 +49,27 @@ public class JwtService {
             String unsigned = parts[0] + "." + parts[1];
             byte[] supplied = Base64.getUrlDecoder().decode(parts[2]);
             if (!MessageDigest.isEqual(sign(unsigned), supplied)) return null;
+
             String claims = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
-            Matcher subject = SUBJECT.matcher(claims);
-            Matcher expiry = EXPIRY.matcher(claims);
-            if (!subject.find() || !expiry.find()) return null;
-            if (Long.parseLong(expiry.group(1)) <= Instant.now().getEpochSecond()) return null;
-            return subject.group(1);
+            String quote = String.valueOf((char) 34);
+            String subjectPrefix = quote + "sub" + quote + ":" + quote;
+            String expiryPrefix = quote + "exp" + quote + ":";
+            int subjectStart = claims.indexOf(subjectPrefix);
+            int expiryStart = claims.indexOf(expiryPrefix);
+            if (subjectStart < 0 || expiryStart < 0) return null;
+
+            int valueStart = subjectStart + subjectPrefix.length();
+            int valueEnd = claims.indexOf(quote, valueStart);
+            if (valueEnd < 0) return null;
+            String username = claims.substring(valueStart, valueEnd);
+            if (!username.matches("[a-z0-9._-]{3,50}")) return null;
+
+            int expiryValueStart = expiryStart + expiryPrefix.length();
+            int expiryValueEnd = claims.indexOf(',', expiryValueStart);
+            if (expiryValueEnd < 0) expiryValueEnd = claims.indexOf('}', expiryValueStart);
+            if (expiryValueEnd < 0) return null;
+            long expiresAt = Long.parseLong(claims.substring(expiryValueStart, expiryValueEnd));
+            return expiresAt > Instant.now().getEpochSecond() ? username : null;
         } catch (Exception exception) {
             return null;
         }
