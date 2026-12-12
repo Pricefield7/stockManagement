@@ -1,8 +1,12 @@
 package com.stockmanagement.service;
 
+import com.stockmanagement.dto.request.VendorRequest;
+import com.stockmanagement.dto.response.VendorResponse;
 import com.stockmanagement.entity.Vendor;
+import com.stockmanagement.exception.ResourceNotFoundException;
 import com.stockmanagement.repository.VendorRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -15,42 +19,72 @@ public class VendorService {
         this.vendorRepository = vendorRepository;
     }
 
-    public Vendor saveVendor(Vendor vendor) {
-        return vendorRepository.save(vendor);
+    @Transactional
+    public VendorResponse createVendor(VendorRequest request) {
+        Vendor vendor = new Vendor();
+        applyRequest(vendor, request);
+        return toResponse(vendorRepository.save(vendor));
     }
 
-    public List<Vendor> getAllVendors() {
-        return vendorRepository.findAll();
+    @Transactional(readOnly = true)
+    public List<VendorResponse> getAllVendors() {
+        return vendorRepository.findAll()
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
-    public Vendor getVendorById(Long id) {
-        return vendorRepository.findById(id).orElse(null);
+    @Transactional(readOnly = true)
+    public VendorResponse getVendorById(Long id) {
+        return toResponse(findVendor(id));
     }
 
-    public Vendor updateVendor(Long id, Vendor updatedVendor) {
-        Vendor existingVendor = getVendorById(id);
+    @Transactional
+    public VendorResponse updateVendor(Long id, VendorRequest request) {
+        Vendor existingVendor = findVendor(id);
+        applyRequest(existingVendor, request);
+        return toResponse(vendorRepository.save(existingVendor));
+    }
 
-        if (existingVendor == null) {
+    @Transactional
+    public void deleteVendor(Long id) {
+        Vendor vendor = findVendor(id);
+        vendorRepository.delete(vendor);
+    }
+
+    private Vendor findVendor(Long id) {
+        return vendorRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Vendor not found with ID: " + id));
+    }
+
+    private void applyRequest(Vendor vendor, VendorRequest request) {
+        vendor.setName(request.name().trim());
+        vendor.setPhone(cleanOptional(request.phone()));
+        vendor.setEmail(cleanOptional(request.email()));
+        vendor.setAddress(cleanOptional(request.address()));
+        vendor.setGstNumber(cleanOptional(request.gstNumber()));
+        vendor.setBankName(cleanOptional(request.bankName()));
+        vendor.setAccountNumber(cleanOptional(request.accountNumber()));
+    }
+
+    private String cleanOptional(String value) {
+        if (value == null || value.isBlank()) {
             return null;
         }
-
-        existingVendor.setName(updatedVendor.getName());
-        existingVendor.setPhone(updatedVendor.getPhone());
-        existingVendor.setEmail(updatedVendor.getEmail());
-        existingVendor.setAddress(updatedVendor.getAddress());
-        existingVendor.setGstNumber(updatedVendor.getGstNumber());
-        existingVendor.setBankName(updatedVendor.getBankName());
-        existingVendor.setAccountNumber(updatedVendor.getAccountNumber());
-
-        return vendorRepository.save(existingVendor);
+        return value.trim();
     }
 
-    public boolean deleteVendor(Long id) {
-        if (!vendorRepository.existsById(id)) {
-            return false;
-        }
-
-        vendorRepository.deleteById(id);
-        return true;
+    private VendorResponse toResponse(Vendor vendor) {
+        return new VendorResponse(
+                vendor.getId(),
+                vendor.getName(),
+                vendor.getPhone(),
+                vendor.getEmail(),
+                vendor.getAddress(),
+                vendor.getGstNumber(),
+                vendor.getBankName(),
+                vendor.getAccountNumber()
+        );
     }
 }
