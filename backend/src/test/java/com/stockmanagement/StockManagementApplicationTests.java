@@ -8,7 +8,8 @@ import org.springframework.boot.test.context.SpringBootTest;
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "spring.flyway.enabled=false",
-        "spring.jpa.hibernate.ddl-auto=none"
+        "spring.jpa.hibernate.ddl-auto=none",
+        "app.jwt.secret=this-is-a-private-test-secret-with-32-characters"
 })
 class StockManagementApplicationTests {
 
