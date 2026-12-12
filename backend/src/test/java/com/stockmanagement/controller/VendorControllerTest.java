@@ -2,6 +2,7 @@ package com.stockmanagement.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stockmanagement.dto.response.VendorResponse;
+import com.stockmanagement.exception.DuplicateResourceException;
 import com.stockmanagement.exception.GlobalExceptionHandler;
 import com.stockmanagement.exception.ResourceNotFoundException;
 import com.stockmanagement.service.VendorService;
@@ -68,6 +69,20 @@ class VendorControllerTest {
                 .andExpect(jsonPath("$.errors.name").exists());
 
         verify(vendorService, never()).createVendor(any());
+    }
+
+    @Test
+    void createVendorReturnsConflictForDuplicateGstNumber() throws Exception {
+        when(vendorService.createVendor(any()))
+                .thenThrow(new DuplicateResourceException("GST number already exists."));
+
+        mockMvc.perform(post("/api/vendors")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"ABC Electricals","gstNumber":"GST123"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("GST number already exists."));
     }
 
     @Test
