@@ -21,15 +21,17 @@ public class InvoiceService {
     private final VendorRepository vendorRepository;
     private final InventoryRepository inventoryRepository;
     private final InventoryBatchRepository batchRepository;
+    private final VendorItemRepository vendorItemRepository;
     private final ClerkRepository clerkRepository;
 
     public InvoiceService(InvoiceRepository invoiceRepository, VendorRepository vendorRepository,
                          InventoryRepository inventoryRepository, InventoryBatchRepository batchRepository,
-                         ClerkRepository clerkRepository) {
+                         VendorItemRepository vendorItemRepository, ClerkRepository clerkRepository) {
         this.invoiceRepository = invoiceRepository;
         this.vendorRepository = vendorRepository;
         this.inventoryRepository = inventoryRepository;
         this.batchRepository = batchRepository;
+        this.vendorItemRepository = vendorItemRepository;
         this.clerkRepository = clerkRepository;
     }
 
@@ -62,17 +64,29 @@ public class InvoiceService {
         for (InvoiceLineRequest line : request.items()) {
             Inventory inventory = inventoryRepository.findByIdForUpdate(line.inventoryId())
                     .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + line.inventoryId()));
-            InventoryBatch batch = batchRepository.findByInventoryIdAndUnitPrice(inventory.getId(), money(line.unitPrice()))
+            BigDecimal unitPrice = money(line.unitPrice());
+
+            InventoryBatch batch = batchRepository.findByInventoryIdAndUnitPrice(inventory.getId(), unitPrice)
                     .orElseGet(() -> {
                         InventoryBatch created = new InventoryBatch();
                         created.setInventory(inventory);
                         created.setBatchDate(request.invoiceDate());
-                        created.setUnitPrice(money(line.unitPrice()));
+                        created.setUnitPrice(unitPrice);
                         created.setCurrentStock(BigDecimal.ZERO);
                         return created;
                     });
             batch.setCurrentStock(batch.getCurrentStock().add(line.quantity()));
             batchRepository.save(batch);
+
+            VendorItem vendorItem = vendorItemRepository.findByVendorIdAndInventoryId(vendor.getId(), inventory.getId())
+                    .orElseGet(() -> {
+                        VendorItem created = new VendorItem();
+                        created.setVendor(vendor);
+                        created.setInventory(inventory);
+                        return created;
+                    });
+            vendorItem.setPrice(unitPrice);
+            vendorItemRepository.save(vendorItem);
         }
 
         Invoice invoice = new Invoice();
@@ -117,22 +131,15 @@ public class InvoiceService {
     private BigDecimal lineTotal(InvoiceLineRequest line) {
         return line.quantity().multiply(money(line.unitPrice())).setScale(2, RoundingMode.HALF_UP);
     }
-
-    private BigDecimal money(BigDecimal value) {
-        return value.setScale(2, RoundingMode.HALF_UP);
-    }
-
+    private BigDecimal money(BigDecimal value) { return value.setScale(2, RoundingMode.HALF_UP); }
     private String paymentStatus(BigDecimal paid, BigDecimal total) {
         if (paid.compareTo(BigDecimal.ZERO) == 0) return "CREDIT";
         if (paid.compareTo(total) == 0) return "CASH";
         return "PARTIAL";
     }
-
     private Invoice findInvoice(Long id) {
-        return invoiceRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Invoice not found: " + id));
+        return invoiceRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Invoice not found: " + id));
     }
-
     private InvoiceResponse toResponse(Invoice invoice) {
         return new InvoiceResponse(invoice.getId(), invoice.getInvoiceNumber(), invoice.getVendor().getId(),
                 invoice.getVendor().getName(), invoice.getInvoiceDate(), invoice.getSubtotal(), invoice.getDiscount(),
