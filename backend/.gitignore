@@ -1,5 +1,5 @@
-# Environment configuration is tracked for local setup.
-# Replace DB_PASSWORD locally; never commit real credentials.
+# Local environment configuration must never be committed.
+.env
 .env.*
 !.env.example
 
@@ -25,11 +25,11 @@ target/
 *.ipr
 
 ### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
+/nbproject/private
+/nbbuild
+/dist
+/nbdist
+/.nb-gradle
 build/
 !**/src/main/**/build/
 !**/src/test/**/build/

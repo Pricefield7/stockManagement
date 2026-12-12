@@ -1,42 +1,37 @@
 package com.stockmanagement.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
 @Entity
-@Table (name = "vendors")
+@Table(name = "vendors")
 public class Vendor {
-    
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "name")
-private String name;
+    @Column(name = "name", nullable = false, length = 150)
+    private String name;
 
-@Column(name = "phone")
-private String phone;
+    @Column(name = "phone", length = 20)
+    private String phone;
 
-@Column(name = "email")
-private String email;
+    @Column(name = "email", length = 150)
+    private String email;
 
-@Column(name = "address", columnDefinition = "TEXT")
-private String address;
+    @Column(name = "address", columnDefinition = "TEXT")
+    private String address;
 
-@Column(name = "gst_number")
-private String gstNumber;
+    @Column(name = "gst_number", length = 20)
+    private String gstNumber;
 
-@Column(name = "bank_name")
-private String bankName;
+    @Column(name = "bank_name", length = 150)
+    private String bankName;
 
-@Column(name = "account_number")
-private String accountNumber;
+    @Column(name = "account_number", length = 50)
+    private String accountNumber;
 }
