@@ -10,6 +10,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
+
 @Service
 public class AuthService {
     private final ClerkRepository clerkRepository;
@@ -17,7 +19,9 @@ public class AuthService {
     private final JwtService jwtService;
 
     public AuthService(ClerkRepository clerkRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
-        this.clerkRepository = clerkRepository; this.passwordEncoder = passwordEncoder; this.jwtService = jwtService;
+        this.clerkRepository = clerkRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
 
     @Transactional(readOnly = true)
@@ -27,7 +31,8 @@ public class AuthService {
         if (!clerk.isActive() || !passwordEncoder.matches(request.password(), clerk.getPasswordHash())) {
             throw new BadCredentialsException("Invalid username or password.");
         }
-        return new AuthResponse(jwtService.createToken(clerk.getUsername()), "Bearer",
+        String normalizedUsername = clerk.getUsername().trim().toLowerCase(Locale.ROOT);
+        return new AuthResponse(jwtService.createToken(normalizedUsername), "Bearer",
                 jwtService.getExpiresInSeconds(), clerk.getId(), clerk.getName(), clerk.getUsername());
     }
 
@@ -35,6 +40,7 @@ public class AuthService {
     public com.stockmanagement.dto.response.ClerkProfileResponse getProfile(String username) {
         Clerk clerk = clerkRepository.findByUsernameIgnoreCase(username)
                 .orElseThrow(() -> new ResourceNotFoundException("Clerk account not found."));
-        return new com.stockmanagement.dto.response.ClerkProfileResponse(clerk.getId(), clerk.getName(), clerk.getUsername(), clerk.isActive());
+        return new com.stockmanagement.dto.response.ClerkProfileResponse(
+                clerk.getId(), clerk.getName(), clerk.getUsername(), clerk.isActive());
     }
 }
