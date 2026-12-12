@@ -1,6 +1,5 @@
 package com.stockmanagement.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -10,26 +9,34 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class JwtService {
     private static final long EXPIRY_SECONDS = 8 * 60 * 60;
     private static final String HEADER = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9";
+    private static final Pattern SUBJECT = Pattern.compile("\\\"sub\\\":\\\"([a-z0-9._-]{3,50})\\\"");
+    private static final Pattern EXPIRY = Pattern.compile("\\\"exp\\\":([0-9]+)");
     private final byte[] secret;
-    private final ObjectMapper objectMapper;
 
-    public JwtService(@Value("${app.jwt.secret}") String secret, ObjectMapper objectMapper) {
+    public JwtService(@Value("${app.jwt.secret}") String secret) {
         this.secret = secret.getBytes(StandardCharsets.UTF_8);
-        if (this.secret.length < 32) throw new IllegalStateException("JWT_SECRET must contain at least 32 characters.");
-        this.objectMapper = objectMapper;
+        if (this.secret.length < 32) {
+            throw new IllegalStateException("JWT_SECRET must contain at least 32 characters.");
+        }
     }
 
     public String createToken(String username) {
+        if (username == null || !username.matches("[a-z0-9._-]{3,50}")) {
+            throw new IllegalArgumentException("Username format is invalid for token creation.");
+        }
         try {
             long now = Instant.now().getEpochSecond();
-            String payload = Base64.getUrlEncoder().withoutPadding().encodeToString(
-                    objectMapper.writeValueAsBytes(Map.of("sub", username, "iat", now, "exp", now + EXPIRY_SECONDS)));
+            String claims = "{\\"sub\\":\\"" + username + "\\",\\"iat\\":" + now
+                    + ",\\"exp\\":" + (now + EXPIRY_SECONDS) + "}";
+            String payload = Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(claims.getBytes(StandardCharsets.UTF_8));
             String unsigned = HEADER + "." + payload;
             return unsigned + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(sign(unsigned));
         } catch (Exception exception) {
@@ -39,14 +46,18 @@ public class JwtService {
 
     public String extractUsername(String token) {
         try {
-            String[] parts = token.split("\\.");
-            if (parts.length != 3) return null;
+            String[] parts = token.split("\\.", -1);
+            if (parts.length != 3 || !HEADER.equals(parts[0])) return null;
             String unsigned = parts[0] + "." + parts[1];
             byte[] supplied = Base64.getUrlDecoder().decode(parts[2]);
             if (!MessageDigest.isEqual(sign(unsigned), supplied)) return null;
-            var claims = objectMapper.readTree(Base64.getUrlDecoder().decode(parts[1]));
-            if (claims.path("exp").asLong(0) <= Instant.now().getEpochSecond()) return null;
-            return claims.path("sub").asText(null);
+
+            String claims = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
+            Matcher subject = SUBJECT.matcher(claims);
+            Matcher expiry = EXPIRY.matcher(claims);
+            if (!subject.find() || !expiry.find()) return null;
+            if (Long.parseLong(expiry.group(1)) <= Instant.now().getEpochSecond()) return null;
+            return subject.group(1);
         } catch (Exception exception) {
             return null;
         }
