@@ -1,6 +1,7 @@
 package com.stockmanagement.dto.request;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -19,5 +20,6 @@ public record InventoryRequest(
         @Size(max = 30, message = "Unit must not exceed 30 characters")
         String unit,
         @DecimalMin(value = "0.0", message = "Minimum stock cannot be negative")
+        @Digits(integer = 9, fraction = 3, message = "Minimum stock supports up to 3 decimal places")
         BigDecimal minimumStock
 ) {}
