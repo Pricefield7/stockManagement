@@ -44,6 +44,8 @@ Migration history:
 - V3: item code must be two uppercase letters followed by three digits (for example `PD001`).
 - V4: normalized unique clerk usernames and nonblank inventory/clerk names.
 
+Before applying V3 to a populated database, existing item codes must already match the required uppercase two-letter/three-digit format. Before applying V4, resolve blank clerk names/usernames and any usernames that become duplicates after trimming and lowercasing. Flyway will stop on invalid existing data rather than silently deleting records.
+
 ## Authentication
 
 All API endpoints except `POST /api/auth/login` require a bearer token:
