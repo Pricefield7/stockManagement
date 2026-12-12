@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 
 public record InventoryRequest(
         @NotBlank(message = "Item code is required")
-        @Pattern(regexp = "(?i)^[A-Z]{2}[0-9]{3}$", message = "Item code must contain two letters followed by three digits")
+        @Pattern(regexp = "(?i)^\\s*[A-Z]{2}[0-9]{3}\\s*$", message = "Item code must contain two letters followed by three digits")
         String itemCode,
         @NotBlank(message = "Item name is required")
         @Size(max = 150, message = "Item name must not exceed 150 characters")
