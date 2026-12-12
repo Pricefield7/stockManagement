@@ -1,8 +1,7 @@
 package com.stockmanagement.dto.response;
 
 /**
- * Data returned by vendor endpoints.
- * Persistence details remain inside the entity and repository layers.
+ * Vendor API representation. Bank account numbers are masked in responses.
  */
 public record VendorResponse(
         Long id,
@@ -12,6 +11,5 @@ public record VendorResponse(
         String address,
         String gstNumber,
         String bankName,
-        String accountNumber
-) {
-}
+        String accountNumberMasked
+) {}

@@ -14,7 +14,6 @@ import java.util.Locale;
 
 @Service
 public class VendorService {
-
     private final VendorRepository vendorRepository;
 
     public VendorService(VendorRepository vendorRepository) {
@@ -25,7 +24,6 @@ public class VendorService {
     public VendorResponse createVendor(VendorRequest request) {
         String gstNumber = normalizeGstNumber(request.gstNumber());
         validateUniqueGstNumber(gstNumber, null);
-
         Vendor vendor = new Vendor();
         applyRequest(vendor, request, gstNumber);
         return toResponse(vendorRepository.save(vendor));
@@ -33,10 +31,7 @@ public class VendorService {
 
     @Transactional(readOnly = true)
     public List<VendorResponse> getAllVendors() {
-        return vendorRepository.findAll()
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return vendorRepository.findAll().stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -46,40 +41,29 @@ public class VendorService {
 
     @Transactional
     public VendorResponse updateVendor(Long id, VendorRequest request) {
-        Vendor existingVendor = findVendor(id);
+        Vendor vendor = findVendor(id);
         String gstNumber = normalizeGstNumber(request.gstNumber());
         validateUniqueGstNumber(gstNumber, id);
-
-        applyRequest(existingVendor, request, gstNumber);
-        return toResponse(vendorRepository.save(existingVendor));
+        applyRequest(vendor, request, gstNumber);
+        return toResponse(vendorRepository.save(vendor));
     }
 
     @Transactional
     public void deleteVendor(Long id) {
-        Vendor vendor = findVendor(id);
-        vendorRepository.delete(vendor);
+        vendorRepository.delete(findVendor(id));
     }
 
     private Vendor findVendor(Long id) {
         return vendorRepository.findById(id)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Vendor not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Vendor not found with ID: " + id));
     }
 
     private void validateUniqueGstNumber(String gstNumber, Long currentVendorId) {
-        if (gstNumber == null) {
-            return;
-        }
-
-        boolean alreadyExists = currentVendorId == null
+        if (gstNumber == null) return;
+        boolean exists = currentVendorId == null
                 ? vendorRepository.existsByGstNumberIgnoreCase(gstNumber)
-                : vendorRepository.existsByGstNumberIgnoreCaseAndIdNot(
-                        gstNumber, currentVendorId);
-
-        if (alreadyExists) {
-            throw new DuplicateResourceException(
-                    "A vendor with GST number " + gstNumber + " already exists.");
-        }
+                : vendorRepository.existsByGstNumberIgnoreCaseAndIdNot(gstNumber, currentVendorId);
+        if (exists) throw new DuplicateResourceException("A vendor with GST number " + gstNumber + " already exists.");
     }
 
     private void applyRequest(Vendor vendor, VendorRequest request, String gstNumber) {
@@ -98,22 +82,18 @@ public class VendorService {
     }
 
     private String cleanOptional(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        return value.trim();
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private String maskAccountNumber(String value) {
+        if (value == null || value.isBlank()) return null;
+        if (value.length() <= 4) return "****";
+        return "*".repeat(value.length() - 4) + value.substring(value.length() - 4);
     }
 
     private VendorResponse toResponse(Vendor vendor) {
-        return new VendorResponse(
-                vendor.getId(),
-                vendor.getName(),
-                vendor.getPhone(),
-                vendor.getEmail(),
-                vendor.getAddress(),
-                vendor.getGstNumber(),
-                vendor.getBankName(),
-                vendor.getAccountNumber()
-        );
+        return new VendorResponse(vendor.getId(), vendor.getName(), vendor.getPhone(), vendor.getEmail(),
+                vendor.getAddress(), vendor.getGstNumber(), vendor.getBankName(),
+                maskAccountNumber(vendor.getAccountNumber()));
     }
 }
