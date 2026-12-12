@@ -40,4 +40,4 @@ jobs:
           cache: maven
       - name: Verify backend
         working-directory: backend
-        run: mvn -B -ntp clean verify
+        run: mvn -B -ntp clean verify -Dpostgres.integration=true
