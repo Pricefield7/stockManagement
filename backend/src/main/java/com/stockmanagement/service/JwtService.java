@@ -33,8 +33,8 @@ public class JwtService {
         }
         try {
             long now = Instant.now().getEpochSecond();
-            String claims = "{\\"sub\\":\\"" + username + "\\",\\"iat\\":" + now
-                    + ",\\"exp\\":" + (now + EXPIRY_SECONDS) + "}";
+            String claims = String.format("{\\\"sub\\\":\\\"%s\\\",\\\"iat\\\":%d,\\\"exp\\\":%d}",
+                    username, now, now + EXPIRY_SECONDS);
             String payload = Base64.getUrlEncoder().withoutPadding()
                     .encodeToString(claims.getBytes(StandardCharsets.UTF_8));
             String unsigned = HEADER + "." + payload;
@@ -51,7 +51,6 @@ public class JwtService {
             String unsigned = parts[0] + "." + parts[1];
             byte[] supplied = Base64.getUrlDecoder().decode(parts[2]);
             if (!MessageDigest.isEqual(sign(unsigned), supplied)) return null;
-
             String claims = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
             Matcher subject = SUBJECT.matcher(claims);
             Matcher expiry = EXPIRY.matcher(claims);
