@@ -63,4 +63,4 @@ All vendor endpoints use request and response DTOs. JPA entities are not exposed
 | PUT | `/api/vendors/{id}` | Replace vendor details |
 | DELETE | `/api/vendors/{id}` | Delete a vendor |
 
-Create/update requests require a non-empty `name`. Email and field lengths are validated. Missing vendors return HTTP 404; invalid requests return HTTP 400; database relationship conflicts return HTTP 409.
+Create/update requests require a non-empty `name`. Email and field lengths are validated. Missing vendors return HTTP 404; invalid requests return HTTP 400; duplicate GST numbers and database relationship conflicts return HTTP 409. GST numbers are normalized to uppercase and enforced as unique by a PostgreSQL migration. Vendor names are not unique because the current business rules do not define them as unique.
