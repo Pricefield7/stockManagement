@@ -55,6 +55,19 @@ class VendorServiceTest {
     }
 
     @Test
+    void updateVendorRejectsGstNumberUsedByAnotherVendor() {
+        Vendor existing = vendor(1L, "Current vendor");
+        when(vendorRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(vendorRepository.existsByGstNumberIgnoreCaseAndIdNot("GST123", 1L))
+                .thenReturn(true);
+
+        assertThrows(DuplicateResourceException.class,
+                () -> vendorService.updateVendor(1L, request("Updated vendor")));
+
+        verify(vendorRepository, never()).save(any(Vendor.class));
+    }
+
+    @Test
     void getAllVendorsReturnsResponseDtos() {
         Vendor vendor = vendor(1L, "ABC Electricals");
         when(vendorRepository.findAll()).thenReturn(List.of(vendor));
