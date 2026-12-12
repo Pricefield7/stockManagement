@@ -1,5 +1,6 @@
 package com.stockmanagement.exception;
 
+import com.stockmanagement.exception.DuplicateResourceException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -44,6 +45,12 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleUnreadableRequest(HttpMessageNotReadableException exception) {
         return ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST, "Request body is missing or contains invalid data.");
+    }
+
+    @ExceptionHandler(DuplicateResourceException.class)
+    public ProblemDetail handleDuplicate(DuplicateResourceException exception) {
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT, exception.getMessage());
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
