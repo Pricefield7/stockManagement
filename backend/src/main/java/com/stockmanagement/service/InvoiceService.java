@@ -26,8 +26,10 @@ public class InvoiceService {
     public InvoiceService(InvoiceRepository invoiceRepository, VendorRepository vendorRepository,
                          InventoryRepository inventoryRepository, InventoryBatchRepository batchRepository,
                          ClerkRepository clerkRepository) {
-        this.invoiceRepository = invoiceRepository; this.vendorRepository = vendorRepository;
-        this.inventoryRepository = inventoryRepository; this.batchRepository = batchRepository;
+        this.invoiceRepository = invoiceRepository;
+        this.vendorRepository = vendorRepository;
+        this.inventoryRepository = inventoryRepository;
+        this.batchRepository = batchRepository;
         this.clerkRepository = clerkRepository;
     }
 
@@ -42,25 +44,31 @@ public class InvoiceService {
             throw new DuplicateResourceException("Invoice number already exists for this vendor.");
         }
 
+        BigDecimal discount = money(request.discount());
+        BigDecimal freight = money(request.freightCharges());
+        BigDecimal gst = money(request.gstAmount());
+        BigDecimal amountPaid = money(request.amountPaid());
         BigDecimal subtotal = request.items().stream().map(this::lineTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
-        if (request.discount().compareTo(subtotal) > 0) {
+        if (discount.compareTo(subtotal) > 0) {
             throw new IllegalArgumentException("Discount cannot exceed invoice subtotal.");
         }
-        BigDecimal grandTotal = subtotal.subtract(request.discount()).add(request.freightCharges())
-                .add(request.gstAmount()).setScale(2, RoundingMode.HALF_UP);
-        if (request.amountPaid().compareTo(grandTotal) > 0) {
+        BigDecimal grandTotal = subtotal.subtract(discount).add(freight).add(gst)
+                .setScale(2, RoundingMode.HALF_UP);
+        if (amountPaid.compareTo(grandTotal) > 0) {
             throw new IllegalArgumentException("Amount paid cannot exceed invoice total.");
         }
 
         for (InvoiceLineRequest line : request.items()) {
-            Inventory inventory = inventoryRepository.findById(line.inventoryId())
+            Inventory inventory = inventoryRepository.findByIdForUpdate(line.inventoryId())
                     .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + line.inventoryId()));
-            InventoryBatch batch = batchRepository.findByInventoryIdAndUnitPrice(inventory.getId(), line.unitPrice())
+            InventoryBatch batch = batchRepository.findByInventoryIdAndUnitPrice(inventory.getId(), money(line.unitPrice()))
                     .orElseGet(() -> {
                         InventoryBatch created = new InventoryBatch();
-                        created.setInventory(inventory); created.setBatchDate(request.invoiceDate());
-                        created.setUnitPrice(line.unitPrice()); created.setCurrentStock(BigDecimal.ZERO);
+                        created.setInventory(inventory);
+                        created.setBatchDate(request.invoiceDate());
+                        created.setUnitPrice(money(line.unitPrice()));
+                        created.setCurrentStock(BigDecimal.ZERO);
                         return created;
                     });
             batch.setCurrentStock(batch.getCurrentStock().add(line.quantity()));
@@ -68,12 +76,18 @@ public class InvoiceService {
         }
 
         Invoice invoice = new Invoice();
-        invoice.setInvoiceNumber(invoiceNumber); invoice.setVendor(vendor); invoice.setInvoiceDate(request.invoiceDate());
-        invoice.setSubtotal(subtotal); invoice.setDiscount(request.discount());
-        invoice.setFreightCharges(request.freightCharges()); invoice.setGstAmount(request.gstAmount());
-        invoice.setGrandTotal(grandTotal); invoice.setAmountPaid(request.amountPaid());
-        invoice.setPaymentStatus(paymentStatus(request.amountPaid(), grandTotal));
-        invoice.setCreatedBy(clerk); invoice.setUpdatedAt(LocalDateTime.now());
+        invoice.setInvoiceNumber(invoiceNumber);
+        invoice.setVendor(vendor);
+        invoice.setInvoiceDate(request.invoiceDate());
+        invoice.setSubtotal(subtotal);
+        invoice.setDiscount(discount);
+        invoice.setFreightCharges(freight);
+        invoice.setGstAmount(gst);
+        invoice.setGrandTotal(grandTotal);
+        invoice.setAmountPaid(amountPaid);
+        invoice.setPaymentStatus(paymentStatus(amountPaid, grandTotal));
+        invoice.setCreatedBy(clerk);
+        invoice.setUpdatedAt(LocalDateTime.now());
         return toResponse(invoiceRepository.save(invoice));
     }
 
@@ -90,7 +104,7 @@ public class InvoiceService {
     @Transactional
     public InvoiceResponse addPayment(Long id, BigDecimal amount) {
         Invoice invoice = findInvoice(id);
-        BigDecimal paid = invoice.getAmountPaid().add(amount);
+        BigDecimal paid = invoice.getAmountPaid().add(money(amount));
         if (paid.compareTo(invoice.getGrandTotal()) > 0) {
             throw new IllegalArgumentException("Payment would exceed the outstanding invoice balance.");
         }
@@ -101,16 +115,24 @@ public class InvoiceService {
     }
 
     private BigDecimal lineTotal(InvoiceLineRequest line) {
-        return line.quantity().multiply(line.unitPrice()).setScale(2, RoundingMode.HALF_UP);
+        return line.quantity().multiply(money(line.unitPrice())).setScale(2, RoundingMode.HALF_UP);
     }
+
+    private BigDecimal money(BigDecimal value) {
+        return value.setScale(2, RoundingMode.HALF_UP);
+    }
+
     private String paymentStatus(BigDecimal paid, BigDecimal total) {
         if (paid.compareTo(BigDecimal.ZERO) == 0) return "CREDIT";
         if (paid.compareTo(total) == 0) return "CASH";
         return "PARTIAL";
     }
+
     private Invoice findInvoice(Long id) {
-        return invoiceRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Invoice not found: " + id));
+        return invoiceRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Invoice not found: " + id));
     }
+
     private InvoiceResponse toResponse(Invoice invoice) {
         return new InvoiceResponse(invoice.getId(), invoice.getInvoiceNumber(), invoice.getVendor().getId(),
                 invoice.getVendor().getName(), invoice.getInvoiceDate(), invoice.getSubtotal(), invoice.getDiscount(),
