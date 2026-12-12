@@ -3,6 +3,7 @@ package com.stockmanagement.service;
 import com.stockmanagement.dto.request.VendorRequest;
 import com.stockmanagement.dto.response.VendorResponse;
 import com.stockmanagement.entity.Vendor;
+import com.stockmanagement.exception.DuplicateResourceException;
 import com.stockmanagement.exception.ResourceNotFoundException;
 import com.stockmanagement.repository.VendorRepository;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,16 @@ class VendorServiceTest {
         assertEquals(1L, response.id());
         assertEquals("ABC Electricals", response.name());
         verify(vendorRepository).save(any(Vendor.class));
+    }
+
+    @Test
+    void createVendorRejectsDuplicateGstNumber() {
+        when(vendorRepository.existsByGstNumberIgnoreCase("GST123")).thenReturn(true);
+
+        assertThrows(DuplicateResourceException.class,
+                () -> vendorService.createVendor(request("ABC Electricals")));
+
+        verify(vendorRepository, never()).save(any(Vendor.class));
     }
 
     @Test
