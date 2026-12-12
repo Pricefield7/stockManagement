@@ -3,12 +3,14 @@ package com.stockmanagement.service;
 import com.stockmanagement.dto.request.VendorRequest;
 import com.stockmanagement.dto.response.VendorResponse;
 import com.stockmanagement.entity.Vendor;
+import com.stockmanagement.exception.DuplicateResourceException;
 import com.stockmanagement.exception.ResourceNotFoundException;
 import com.stockmanagement.repository.VendorRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class VendorService {
@@ -21,8 +23,11 @@ public class VendorService {
 
     @Transactional
     public VendorResponse createVendor(VendorRequest request) {
+        String gstNumber = normalizeGstNumber(request.gstNumber());
+        validateUniqueGstNumber(gstNumber, null);
+
         Vendor vendor = new Vendor();
-        applyRequest(vendor, request);
+        applyRequest(vendor, request, gstNumber);
         return toResponse(vendorRepository.save(vendor));
     }
 
@@ -42,7 +47,10 @@ public class VendorService {
     @Transactional
     public VendorResponse updateVendor(Long id, VendorRequest request) {
         Vendor existingVendor = findVendor(id);
-        applyRequest(existingVendor, request);
+        String gstNumber = normalizeGstNumber(request.gstNumber());
+        validateUniqueGstNumber(gstNumber, id);
+
+        applyRequest(existingVendor, request, gstNumber);
         return toResponse(vendorRepository.save(existingVendor));
     }
 
@@ -58,14 +66,35 @@ public class VendorService {
                         new ResourceNotFoundException("Vendor not found with ID: " + id));
     }
 
-    private void applyRequest(Vendor vendor, VendorRequest request) {
+    private void validateUniqueGstNumber(String gstNumber, Long currentVendorId) {
+        if (gstNumber == null) {
+            return;
+        }
+
+        boolean alreadyExists = currentVendorId == null
+                ? vendorRepository.existsByGstNumberIgnoreCase(gstNumber)
+                : vendorRepository.existsByGstNumberIgnoreCaseAndIdNot(
+                        gstNumber, currentVendorId);
+
+        if (alreadyExists) {
+            throw new DuplicateResourceException(
+                    "A vendor with GST number " + gstNumber + " already exists.");
+        }
+    }
+
+    private void applyRequest(Vendor vendor, VendorRequest request, String gstNumber) {
         vendor.setName(request.name().trim());
         vendor.setPhone(cleanOptional(request.phone()));
         vendor.setEmail(cleanOptional(request.email()));
         vendor.setAddress(cleanOptional(request.address()));
-        vendor.setGstNumber(cleanOptional(request.gstNumber()));
+        vendor.setGstNumber(gstNumber);
         vendor.setBankName(cleanOptional(request.bankName()));
         vendor.setAccountNumber(cleanOptional(request.accountNumber()));
+    }
+
+    private String normalizeGstNumber(String value) {
+        String cleaned = cleanOptional(value);
+        return cleaned == null ? null : cleaned.toUpperCase(Locale.ROOT);
     }
 
     private String cleanOptional(String value) {
