@@ -1,6 +1,5 @@
 package com.stockmanagement.exception;
 
-import com.stockmanagement.exception.DuplicateResourceException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
